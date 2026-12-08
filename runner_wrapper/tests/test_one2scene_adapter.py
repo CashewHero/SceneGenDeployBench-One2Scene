@@ -78,7 +78,8 @@ class One2SceneAdapterTests(unittest.TestCase):
                 destination.write_bytes(b"ply")
                 return 1_572_864, 4
 
-            variant = adapter.variant_key({"cube_size": 512})
+            variant = adapter.variant_key({"cube_size": 512}, "job-1")
+            self.assertNotEqual(variant, adapter.variant_key({"cube_size": 512}, "job-2"))
 
             with (
                 patch.object(

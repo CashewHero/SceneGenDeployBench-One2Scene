@@ -10,6 +10,7 @@ import time
 import traceback
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from runner_wrapper.job_logging import tee_job_output
 from runner_wrapper.measurements import ResourceMonitor
@@ -52,9 +53,9 @@ def parameters(raw: object) -> dict[str, Any]:
     return {"cube_size": cube_size}
 
 
-def variant_key(params: dict[str, Any]) -> str:
-    encoded = json.dumps(params, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
-    return f"scaffold-{hashlib.sha256(encoded).hexdigest()[:10]}"
+def variant_key(params: dict[str, Any], job_id: str) -> str:
+    encoded = json.dumps([job_id, params], sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    return f"scaffold-{hashlib.sha256(encoded).hexdigest()[:16]}"
 
 
 def _normalized_inputs(raw_inputs: object) -> dict[str, dict[str, dict[str, Any]]]:
@@ -212,12 +213,12 @@ def run_job(request: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("runtime.workspace_dir is required")
     workspace = Path(runtime["workspace_dir"])
     workspace.mkdir(parents=True, exist_ok=True)
-    fallback = hashlib.sha256(str(request.get("job", {}).get("job_id", "job")).encode()).hexdigest()[:10]
+    job_id = str(request.get("job", {}).get("job_id") or uuid4().hex)
     try:
         params = parameters(request.get("job", {}).get("parameters"))
-        variant = variant_key(params)
+        variant = variant_key(params, job_id)
     except (AttributeError, TypeError, ValueError):
-        variant = f"invalid-{fallback}"
+        variant = f"invalid-{hashlib.sha256(job_id.encode()).hexdigest()[:16]}"
 
     log_path = workspace / f"runner-{variant}.log"
     report_path = workspace / f"metrics-{variant}.json"
